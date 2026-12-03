@@ -8,7 +8,7 @@ const PROPERTIES = () => PropertiesService.getScriptProperties();
 
 function configura() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  if (!ss || !ss.getSheetByName('Respostes') || !ss.getSheetByName('Accessos')) {
+  if (!ss || !ss.getSheetByName('Respostes') || !ss.getSheetByName('Accessos') || ss.getSheetByName('Respostes').getLastColumn()!==108) {
     throw new Error('Executa configura des del projecte Apps Script vinculat al full de respostes d’El Carç.');
   }
   const p = PROPERTIES();
@@ -44,18 +44,21 @@ function score_(value, max) {
 }
 
 function verifyPayload_(data) {
-  if(!data || !['4','5'].includes(data.version) || typeof data.submissionId !== 'string' ||
+  if(!data || data.version !== '6' || typeof data.submissionId !== 'string' ||
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.submissionId)) throw new Error('Enviament no vàlid');
   if(typeof data.participant !== 'string' || !data.participant.trim()) throw new Error('Falta el nom');
   if(!Array.isArray(data.answers) || data.answers.length!==AXIS_COUNTS.length) throw new Error('Eixos incomplets');
   const values=[];
+  const observations=[];
   data.answers.forEach((a,i)=>{
     if(!a || !Array.isArray(a.attention) || a.attention.length!==AXIS_COUNTS[i]) throw new Error('Qüestions incompletes');
-    values.push(score_(a.crit,5),score_(a.cap,5));
+    values.push(score_(a.crit,3),score_(a.cap,3));
+    if(!a.observations || typeof a.observations !== 'object') throw new Error('Observacions incompletes');
+    ['crit','cap','attention'].forEach(key=>observations.push(cleanText_(a.observations[key],4000)));
     a.attention.forEach(v=>values.push(score_(v,3)));
   });
-  if(values.length!==66) throw new Error('Valoracions incompletes');
-  return {version:data.version,id:data.submissionId,participant:cleanText_(data.participant.trim(),200),values,notes:cleanText_(data.notes||'',10000)};
+  if(values.length!==66 || observations.length!==36) throw new Error('Valoracions incompletes');
+  return {version:data.version,id:data.submissionId,participant:cleanText_(data.participant.trim(),200),values,observations,notes:cleanText_(data.notes||'',10000)};
 }
 
 function doPost(e) {
@@ -67,12 +70,12 @@ function doPost(e) {
     for(let i=1;i<=3;i++) if(token===p.getProperty('SOCI_'+i)) soci='Soci '+i;
     if(!soci) throw new Error('Accés no vàlid');
     const raw=e.parameter.payload;
-    if(typeof raw!=='string' || raw.length>40000) throw new Error('Enviament no vàlid');
+    if(typeof raw!=='string' || raw.length>1000000) throw new Error('Enviament no vàlid');
     const data=verifyPayload_(JSON.parse(raw));
     const sheetId=p.getProperty('SHEET_ID');if(!sheetId)throw new Error('Servei no configurat');
     lock=LockService.getScriptLock();lock.waitLock(15000);
     const sheet=SpreadsheetApp.openById(sheetId).getSheetByName('Respostes');
-    if(!sheet || sheet.getLastColumn()!==72 || sheet.getRange(1,1).getValue()!=='ID enviament') throw new Error('Estructura del full incorrecta');
+    if(!sheet || sheet.getLastColumn()!==108 || sheet.getRange(1,1).getValue()!=='ID enviament') throw new Error('Estructura del full incorrecta');
     const last=sheet.getLastRow();
     const previous=last>1?sheet.getRange(2,1,last-1,5).getValues():[];
     const match=previous.find(row=>row[0]===data.id);
@@ -80,7 +83,7 @@ function doPost(e) {
       if(match[4]!==soci) throw new Error('Identificador no vàlid');
       return page_('Han quedat desades les teves respostes.');
     }
-    const row=[data.id,new Date(),data.participant,data.version,soci,...data.values,data.notes];
+    const row=[data.id,new Date(),data.participant,data.version,soci,...data.values,...data.observations,data.notes];
     const dest=last+1;
     sheet.getRange(dest,1,1,row.length).setValues([row]);
     SpreadsheetApp.flush();
