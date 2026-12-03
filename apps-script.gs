@@ -8,7 +8,7 @@ const PROPERTIES = () => PropertiesService.getScriptProperties();
 
 function configura() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  if (!ss || !ss.getSheetByName('Respostes') || !ss.getSheetByName('Accessos') || ss.getSheetByName('Respostes').getLastColumn()!==108) {
+  if (!ss || !ss.getSheetByName('Respostes') || !ss.getSheetByName('Accessos') || ss.getSheetByName('Respostes').getLastColumn()!==120) {
     throw new Error('Executa configura des del projecte Apps Script vinculat al full de respostes d’El Carç.');
   }
   const p = PROPERTIES();
@@ -44,7 +44,7 @@ function score_(value, max) {
 }
 
 function verifyPayload_(data) {
-  if(!data || data.version !== '6' || typeof data.submissionId !== 'string' ||
+  if(!data || data.version !== '7' || typeof data.submissionId !== 'string' ||
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.submissionId)) throw new Error('Enviament no vàlid');
   if(typeof data.participant !== 'string' || !data.participant.trim()) throw new Error('Falta el nom');
   if(!Array.isArray(data.answers) || data.answers.length!==AXIS_COUNTS.length) throw new Error('Eixos incomplets');
@@ -54,10 +54,10 @@ function verifyPayload_(data) {
     if(!a || !Array.isArray(a.attention) || a.attention.length!==AXIS_COUNTS[i]) throw new Error('Qüestions incompletes');
     values.push(score_(a.crit,3),score_(a.cap,3));
     if(!a.observations || typeof a.observations !== 'object') throw new Error('Observacions incompletes');
-    ['crit','cap','attention'].forEach(key=>observations.push(cleanText_(a.observations[key],4000)));
-    a.attention.forEach(v=>values.push(score_(v,3)));
+    ['crit','cap','missing','attention'].forEach(key=>observations.push(cleanText_(a.observations[key],4000)));
+    a.attention.forEach(v=>{if(v!==1 && v!==2) throw new Error('Tipus d’atenció no vàlid');values.push(v)});
   });
-  if(values.length!==66 || observations.length!==36) throw new Error('Valoracions incompletes');
+  if(values.length!==66 || observations.length!==48) throw new Error('Valoracions incompletes');
   return {version:data.version,id:data.submissionId,participant:cleanText_(data.participant.trim(),200),values,observations,notes:cleanText_(data.notes||'',10000)};
 }
 
@@ -75,7 +75,7 @@ function doPost(e) {
     const sheetId=p.getProperty('SHEET_ID');if(!sheetId)throw new Error('Servei no configurat');
     lock=LockService.getScriptLock();lock.waitLock(15000);
     const sheet=SpreadsheetApp.openById(sheetId).getSheetByName('Respostes');
-    if(!sheet || sheet.getLastColumn()!==108 || sheet.getRange(1,1).getValue()!=='ID enviament') throw new Error('Estructura del full incorrecta');
+    if(!sheet || sheet.getLastColumn()!==120 || sheet.getRange(1,1).getValue()!=='ID enviament') throw new Error('Estructura del full incorrecta');
     const last=sheet.getLastRow();
     const previous=last>1?sheet.getRange(2,1,last-1,5).getValues():[];
     const match=previous.find(row=>row[0]===data.id);
