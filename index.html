@@ -4,7 +4,7 @@ const axes=[["Patrimoni edificat i masia",["Conservació estructural de la masia
 const answers=axes.map(([name,items])=>({crit:null,cap:null,attention:items.map(()=>null),observations:{crit:'',cap:'',missing:'',attention:''}}));
 const app=document.querySelector('#app');
 let step=-1,notes='',respondent='',returnReview=false,completedAt='',wantCopy=false,copyEmail='';
-const SAVE_URL=''; // URL /exec del servei de desament, pendent de desplegar.
+const SAVE_URL='https://script.google.com/macros/s/AKfycbxhs4eEkqdq1OKnCna3ohuhGlhnPdL8PrJCKGLQPVuvSdrcNxboIdOxu-18GQDZ6vw53g/exec'; // Servei de recepció desplegat.
 let submissionId='';
 function accessCode(){try{return new URLSearchParams(location.hash.slice(1)).get('codi')||''}catch(e){return ''}}
 const criterionScales={
